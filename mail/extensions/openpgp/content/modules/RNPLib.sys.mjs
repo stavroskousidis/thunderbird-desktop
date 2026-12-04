@@ -174,6 +174,23 @@ const rnp_key_signatures_cb = ctypes.FunctionType(abi, ctypes.void_t, [
 
 var RNPLib;
 
+/**
+ * Declare a function that the library may not export.
+ *
+ * @param {string} name - The name of the function.
+ * @param {...*} args - The ABI, return type and argument types, as for
+ *   librnp.declare().
+ * @returns {?CFunction} - The function, or null if the library doesn't
+ *   export it.
+ */
+function declareOptional(name, ...args) {
+  try {
+    return librnp.declare(name, ...args);
+  } catch (ex) {
+    return null;
+  }
+}
+
 function enableRNPLibJS() {
   // this must be delayed until after "librnp" is initialized
 
@@ -651,6 +668,31 @@ function enableRNPLibJS() {
     },
 
     /**
+     * Ask the library whether it supports a public key algorithm.
+     *
+     * @param {string} name - The algorithm's name, as rnp_key_get_alg()
+     *   reports it, e.g. "ML-DSA-65+ED25519".
+     * @returns {boolean} - true if the library supports the algorithm;
+     *   false if it doesn't, doesn't know the name, or can't be asked.
+     */
+    supportsPublicKeyAlgorithm(name) {
+      if (!RNPLib.rnp_supports_feature) {
+        return false;
+      }
+      const supported = new ctypes.bool(false);
+      if (
+        RNPLib.rnp_supports_feature(
+          RNPLib.RNP_FEATURE_PK_ALG,
+          name,
+          supported.address()
+        )
+      ) {
+        return false;
+      }
+      return supported.value;
+    },
+
+    /**
      * If the given secret key is a pseudo secret key, which doesn't
      * contain the underlying key material, then return false.
      *
@@ -892,6 +934,17 @@ function enableRNPLibJS() {
       "rnp_version_string_full",
       abi,
       ctypes.char.ptr
+    ),
+
+    // Whether the library supports a feature, e.g. a public key algorithm.
+    // Older libraries may not export it; use supportsPublicKeyAlgorithm().
+    rnp_supports_feature: declareOptional(
+      "rnp_supports_feature",
+      abi,
+      rnp_result_t,
+      ctypes.char.ptr, // type
+      ctypes.char.ptr, // name
+      ctypes.bool.ptr // supported
     ),
 
     // Get a RNP library handle.

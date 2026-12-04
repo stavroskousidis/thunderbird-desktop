@@ -652,12 +652,46 @@ export var RNP = {
     return RNPLib.getRNPLibStatus();
   },
 
+  /**
+   * @param {string} name - The algorithm's name, as rnp_key_get_alg()
+   *   reports it, e.g. "ML-DSA-65+ED25519".
+   * @returns {boolean} - true if the library supports the public key
+   *   algorithm.
+   */
+  supportsPublicKeyAlgorithm(name) {
+    return RNPLib.supportsPublicKeyAlgorithm(name);
+  },
+
   async init() {
     if (!this.hasRan) {
       await this.once();
     }
 
     return RNP.libLoaded;
+  },
+
+  /**
+   * Whether Thunderbird supports a primary key's version.
+   *
+   * Keys with a fingerprint of up to 40 characters (v4, and the older
+   * versions) are supported. A v6 key (RFC 9580) is supported if the
+   * library supports the algorithm of its primary key; a library without
+   * support for v6 keys doesn't know their algorithms. v5 keys are not
+   * supported.
+   *
+   * @param {object} keyObj - The primary key, as getKeysFromFFI()
+   *   returns it.
+   * @returns {boolean} - true if the key may be imported.
+   */
+  isSupportedKeyVersion(keyObj) {
+    if (keyObj.fpr.length <= 40) {
+      return true;
+    }
+    return (
+      keyObj.version == 6 &&
+      keyObj.fpr.length == 64 &&
+      RNPLib.supportsPublicKeyAlgorithm(keyObj.algoSym)
+    );
   },
 
   isAllowedPublicKeyAlgo(algo) {
@@ -3406,14 +3440,8 @@ export var RNP = {
     };
 
     // Abort if we see keys that we don't support.
-    // TODO: In the future, the decision whether a key is supported
-    // should be based on the result of an API call that queries the
-    // version of the key. As of today, the newest version we support is
-    // v4 with a fingerprint length of 40 characters. All newer
-    // specifications known at the time of writing this code use longer
-    // fingerprints.
     for (const k of keys) {
-      if (k.fpr.length > 40) {
+      if (!this.isSupportedKeyVersion(k)) {
         RNPLib.rnp_ffi_destroy(tempFFI);
         lazy.log.warn(
           `Cannot import OpenPGP key with fingerprint ${k.fpr} because it is based on an unsupported specification.`
@@ -3849,7 +3877,7 @@ export var RNP = {
     let type = null;
     if (id.length == 16) {
       type = "keyid";
-    } else if (id.length == 40 || id.length == 32) {
+    } else if (id.length == 64 || id.length == 40 || id.length == 32) {
       type = "fingerprint";
     } else {
       throw new Error("key/fingerprint identifier of unexpected length: " + id);
