@@ -2220,6 +2220,7 @@ function enableRNPLibJS() {
     PGP_KEY_FEATURE_MDC: 1,
     PGP_KEY_FEATURE_AEAD: 2,
     PGP_KEY_FEATURE_V5: 4,
+    PGP_KEY_FEATURE_SEIPDV2: 8,
 
     /* Common error codes */
     RNP_ERROR_GENERIC: 0x10000000, // 268435456

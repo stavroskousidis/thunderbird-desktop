@@ -583,9 +583,14 @@ export class EnigmailKeyObj {
       case "ECDSA":
         return this.keySize * 8;
       case "EDDSA":
+      case "ED25519":
+      case "ED448":
         return this.keySize * 32;
       default:
-        return this.keySize;
+        return (
+          lazy.EnigmailKey.getPostQuantumVirtualKeySize(this.algoSym) ??
+          this.keySize
+        );
     }
   }
 

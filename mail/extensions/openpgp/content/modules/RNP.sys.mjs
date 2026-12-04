@@ -5897,7 +5897,15 @@ export var RNP = {
 
   getSupportedFeatureFlags() {
     // Update this bitmask whenever additional features are supported.
-    return RNPLib.PGP_KEY_FEATURE_MDC;
+    let flags = RNPLib.PGP_KEY_FEATURE_MDC;
+    // The version 2 SEIPD packet (RFC 9580, section 5.13.2) can be
+    // decrypted by a library that implements RFC 9580. X25519 is defined
+    // by RFC 9580 and mandatory there (section 9.1), and RNP supports it
+    // only when built with the option that also enables v2 SEIPD.
+    if (RNPLib.supportsPublicKeyAlgorithm("X25519")) {
+      flags |= RNPLib.PGP_KEY_FEATURE_SEIPDV2;
+    }
+    return flags;
   },
 
   /**
