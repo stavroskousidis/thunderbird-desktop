@@ -68,7 +68,6 @@ export var EnigmailKey = {
   getFingerprintFromSearchText(searchTxt) {
     if (
       /^[0-9a-f]{4}( [0-9a-f]{4}){9}$/.test(searchTxt) ||
-      /^[0-9a-f]{4}( [0-9a-f]{4}){15}$/.test(searchTxt) ||
       /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(searchTxt)
     ) {
       return searchTxt.replace(/ /g, "");
