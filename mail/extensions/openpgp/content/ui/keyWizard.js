@@ -531,7 +531,7 @@ function onKeyTypeChange(event) {
     "pqcAlgorithmsBox",
     "pqcAlgorithmsSpacer",
   ]) {
-    document.getElementById(id).hidden = keyType != "PQC";
+    document.getElementById(id).hidden = true;
   }
   resizeWindow();
 }
