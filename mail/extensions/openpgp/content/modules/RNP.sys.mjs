@@ -2905,7 +2905,7 @@ export var RNP = {
       primaryKeyType = "eddsa";
       subKeyType = "ecdh";
       subKeyCurve = "Curve25519";
-    } else if (this.canGeneratePQCKeyType(keyType)) {
+    } else if (PQC_KEY_TYPES.some(t => t.primary == keyType)) {
       primaryKeyType = keyType;
       subKeyType = PQC_KEY_TYPES.find(t => t.primary == keyType).subkey;
       v6 = true;
