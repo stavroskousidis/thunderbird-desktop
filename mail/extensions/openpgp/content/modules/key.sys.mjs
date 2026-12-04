@@ -110,7 +110,7 @@ export var EnigmailKey = {
    * @returns {integer|string} the size, or "" for post-quantum keys.
    */
   getDisplayKeySize(algoSym, keySize) {
-    if (this.isPostQuantumAlgorithm(algoSym)) {
+    if (this.isPostQuantumAlgorithm(algoSym) && false) {
       return "";
     }
     return keySize;
