@@ -6,7 +6,8 @@
  * Tests importing the keys of RFC 9980 (Post-Quantum Cryptography in
  * OpenPGP), Appendix A: six v6 keys, and one v4 key with a post-quantum
  * encryption subkey. A v6 key is accepted if the library supports the
- * algorithm of its primary key, and refused otherwise.
+ * algorithm of its primary key, and refused otherwise. An accepted key
+ * is listed and displayed with its fingerprint, sizes and features.
  *
  * The files rfc9980-A.N.1-sec.asc are the Transferable Secret Keys of
  * RFC 9980, Appendix A.N.1, copied from the text of the RFC without the
@@ -17,6 +18,9 @@
 
 const { RNP } = ChromeUtils.importESModule(
   "chrome://openpgp/content/modules/RNP.sys.mjs"
+);
+const { EnigmailKey } = ChromeUtils.importESModule(
+  "chrome://openpgp/content/modules/key.sys.mjs"
 );
 const { EnigmailKeyRing } = ChromeUtils.importESModule(
   "chrome://openpgp/content/modules/keyRing.sys.mjs"
@@ -90,6 +94,10 @@ const KEYS = [
   },
 ];
 
+// v2 SEIPD in the Features subpacket (RFC 9580, section 5.2.3.32). All
+// keys of Appendix A advertise v1 and v2 SEIPD.
+const FEATURE_SEIPDV2 = 0x08;
+
 // The public keys exported in testImportSecretKeys, by fingerprint.
 const publicKeyBlocks = new Map();
 
@@ -151,6 +159,60 @@ function checkListedKey(k, secret) {
   Assert.equal(sub.fpr, k.subFpr, `${k.file}: subkey fingerprint`);
   Assert.equal(sub.version, k.version, `${k.file}: subkey version`);
   Assert.equal(sub.algoSym, k.subAlgo, `${k.file}: subkey algorithm`);
+
+  checkDisplayedKey(k, keyObj);
+}
+
+/**
+ * Check how Thunderbird displays an imported key.
+ *
+ * @param {object} k - An entry of KEYS.
+ * @param {EnigmailKeyObj} keyObj - The listed key.
+ */
+function checkDisplayedKey(k, keyObj) {
+  // Groups of four hex digits: 10 for a v4 key, 16 for a v6 key.
+  Assert.equal(
+    keyObj.fprFormatted,
+    k.fpr.match(/.{4}/g).join(" "),
+    `${k.file}: formatted fingerprint`
+  );
+
+  // Post-quantum keys are shown without a size.
+  Assert.greater(keyObj.keySize, 0, `${k.file}: the library reports a size`);
+  Assert.equal(
+    EnigmailKey.getDisplayKeySize(keyObj.algoSym, keyObj.keySize),
+    k.algo == "ED25519" ? keyObj.keySize : "",
+    `${k.file}: displayed size`
+  );
+  Assert.equal(
+    EnigmailKey.getDisplayKeySize(
+      keyObj.subKeys[0].algoSym,
+      keyObj.subKeys[0].keySize
+    ),
+    "",
+    `${k.file}: displayed subkey size`
+  );
+  if (k.algo != "ED25519") {
+    // The virtual size of an RSA key is its size.
+    Assert.greater(
+      keyObj.getVirtualKeySize(),
+      16384,
+      `${k.file}: a post-quantum key ranks above RSA keys`
+    );
+  }
+
+  // The key advertises v2 SEIPD, which a library that reads it supports.
+  let advertised = keyObj.features;
+  for (const uid of keyObj.userIds) {
+    if (uid.type === "uid") {
+      advertised |= uid.features;
+    }
+  }
+  Assert.ok(advertised & FEATURE_SEIPDV2, `${k.file}: advertises v2 SEIPD`);
+  Assert.ok(
+    !RNP.keyObjHasUnsupportedFeatures(keyObj),
+    `${k.file}: no unsupported features`
+  );
 }
 
 add_setup(async function () {
@@ -191,6 +253,18 @@ add_task(async function testImportSecretKeys() {
     }
 
     Assert.equal(result.exitCode, 0, `${k.file}: should be imported`);
+    // Every key of Appendix A uses algorithms defined by RFC 9580 or RFC
+    // 9980, so a library that reads it implements RFC 9580, which makes
+    // X25519 mandatory (section 9.1) and so v2 SEIPD a supported feature.
+    Assert.ok(
+      RNP.supportsPublicKeyAlgorithm("X25519"),
+      `${k.file}: the library supports X25519`
+    );
+    Assert.deepEqual(
+      result.fingerprintsWithUnsupportedFeatures,
+      [],
+      `${k.file}: no warning about unsupported features`
+    );
     checkListedKey(k, true);
 
     const pub = await RNP.getPublicKey("0x" + k.fpr);

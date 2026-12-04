@@ -15,6 +15,23 @@ ChromeUtils.defineLazyGetter(lazy, "l10n", () => {
   return new Localization(["messenger/openpgp/openpgp.ftl"], true);
 });
 
+/**
+ * The post-quantum public key algorithms of RFC 9980, by the names that
+ * the library reports (rnp_key_get_alg), with a virtual key size for
+ * getVirtualKeySize(). RFC 9980, section 2.1 offers two security levels
+ * for each scheme; the virtual sizes rank the higher level above the
+ * lower, and both above every classic key.
+ */
+const POST_QUANTUM_ALGORITHMS = new Map([
+  ["ML-KEM-768+X25519", 65536],
+  ["ML-KEM-1024+X448", 131072],
+  ["ML-DSA-65+ED25519", 65536],
+  ["ML-DSA-87+ED448", 131072],
+  ["SLH-DSA-SHAKE-128s", 65536],
+  ["SLH-DSA-SHAKE-128f", 65536],
+  ["SLH-DSA-SHAKE-256s", 131072],
+]);
+
 export var EnigmailKey = {
   /**
    * Format a key fingerprint
@@ -23,6 +40,11 @@ export var EnigmailKey = {
    * @returns {string} The formatted string.
    */
   formatFpr(fingerprint) {
+    if (fingerprint.length == 64) {
+      // A v6 fingerprint (RFC 9580, section 5.5.4.3): 16 groups of four.
+      return fingerprint.match(/..../g).join(" ");
+    }
+
     let r = "";
     const fpr = fingerprint.match(
       /(....)(....)(....)(....)(....)(....)(....)(....)(....)?(....)?/
@@ -33,6 +55,65 @@ export var EnigmailKey = {
     }
 
     return r;
+  },
+
+  /**
+   * Get the fingerprint that a search text stands for, if it is a full
+   * fingerprint: 40 (v4) or 64 (v6) hex digits, without spaces or in
+   * groups of four separated by single spaces, as formatFpr() shows it.
+   *
+   * @param {string} searchTxt - Lowercase search text, trimmed.
+   * @returns {?string} the fingerprint without spaces, or null.
+   */
+  getFingerprintFromSearchText(searchTxt) {
+    if (
+      /^[0-9a-f]{4}( [0-9a-f]{4}){9}$/.test(searchTxt) ||
+      /^[0-9a-f]{4}( [0-9a-f]{4}){15}$/.test(searchTxt) ||
+      /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(searchTxt)
+    ) {
+      return searchTxt.replace(/ /g, "");
+    }
+    return null;
+  },
+
+  /**
+   * Whether a public key algorithm is one of the post-quantum algorithms
+   * of RFC 9980.
+   *
+   * @param {string} algoSym - The algorithm's name, as the library
+   *   reports it, e.g. "ML-DSA-65+ED25519".
+   * @returns {boolean}
+   */
+  isPostQuantumAlgorithm(algoSym) {
+    return POST_QUANTUM_ALGORITHMS.has(algoSym);
+  },
+
+  /**
+   * Get a virtual key size for a post-quantum algorithm, for comparing
+   * keys of different algorithms (see EnigmailKeyObj.getVirtualKeySize).
+   *
+   * @param {string} algoSym - The algorithm's name.
+   * @returns {?integer} the virtual size, or null for other algorithms.
+   */
+  getPostQuantumVirtualKeySize(algoSym) {
+    return POST_QUANTUM_ALGORITHMS.get(algoSym) ?? null;
+  },
+
+  /**
+   * Get the key size to show for a key or subkey. Post-quantum keys are
+   * shown by their algorithm's name only, which includes the parameter
+   * set; the number the library reports for them is not a key size in
+   * the usual sense.
+   *
+   * @param {string} algoSym - The algorithm's name.
+   * @param {integer} keySize - The size the library reports.
+   * @returns {integer|string} the size, or "" for post-quantum keys.
+   */
+  getDisplayKeySize(algoSym, keySize) {
+    if (this.isPostQuantumAlgorithm(algoSym)) {
+      return "";
+    }
+    return keySize;
   },
 
   /**

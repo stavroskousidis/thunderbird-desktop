@@ -32,6 +32,8 @@ tags = ["openpgp"]
 
 ["browser_keyDetailsPassphrase.js"]
 
+["browser_keyDisplay.js"]
+
 ["browser_keyWizard.js"]
 run-if = [
   "!headless",

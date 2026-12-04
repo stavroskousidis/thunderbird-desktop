@@ -1292,29 +1292,7 @@ var gKeyListView = {
     searchTxt = searchTxt.replace(/^(\s*)(.*)/, "$2").replace(/\s+$/, ""); // trim spaces
 
     // check if we search for a full fingerprint (with optional spaces every 4 letters)
-    var fpr = null;
-    if (searchTxt.length == 49) {
-      // possible fingerprint with spaces?
-      if (
-        searchTxt.search(/^[0-9a-f ]*$/) >= 0 &&
-        searchTxt[4] == " " &&
-        searchTxt[9] == " " &&
-        searchTxt[14] == " " &&
-        searchTxt[19] == " " &&
-        searchTxt[24] == " " &&
-        searchTxt[29] == " " &&
-        searchTxt[34] == " " &&
-        searchTxt[39] == " " &&
-        searchTxt[44] == " "
-      ) {
-        fpr = searchTxt.replace(/ /g, "");
-      }
-    } else if (searchTxt.length == 40) {
-      // possible fingerprint without spaces
-      if (searchTxt.search(/^[0-9a-f ]*$/) >= 0) {
-        fpr = searchTxt;
-      }
-    }
+    var fpr = EnigmailKey.getFingerprintFromSearchText(searchTxt);
 
     const keyShowList = [];
 
