@@ -3870,10 +3870,7 @@ export var RNP = {
    */
   isSupportedPQCEncryptionKey(handle) {
     const algo = this.getAlgoFromHandle(handle);
-    return (
-      PQC_ENCRYPTION_ALGOS.includes(algo) &&
-      RNPLib.supportsPublicKeyAlgorithm(algo)
-    );
+    return PQC_ENCRYPTION_ALGOS.includes(algo);
   },
 
   getSuitableSubkey(primary, usage, publicKeyUsageOnly = false) {
