@@ -3872,7 +3872,7 @@ export var RNP = {
     const algo = this.getAlgoFromHandle(handle);
     return (
       PQC_ENCRYPTION_ALGOS.includes(algo) &&
-      RNPLib.supportsPublicKeyAlgorithm(algo)
+      this.supportsPublicKeyAlgorithm(algo)
     );
   },
 

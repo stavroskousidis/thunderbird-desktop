@@ -398,6 +398,21 @@ add_task(async function testRecipientSubkeyChoice() {
       `${k.file}: the key to encrypt to`
     );
 
+    // The same key with a library that doesn't support the post-quantum
+    // algorithm: the classic subkey, although it is newer.
+    const supports = RNP.supportsPublicKeyAlgorithm;
+    RNP.supportsPublicKeyAlgorithm = name =>
+      name != k.pqcAlgo && supports.call(RNP, name);
+    try {
+      Assert.equal(
+        RNP.getSuitableEncryptKeyFprByFpr(k.fpr),
+        k.classicFpr,
+        `${k.file}: the key to encrypt to without ${k.pqcAlgo}`
+      );
+    } finally {
+      RNP.supportsPublicKeyAlgorithm = supports;
+    }
+
     const encryptResult = {};
     const encrypted = await RNP.encryptAndOrSign(
       TEXT,
