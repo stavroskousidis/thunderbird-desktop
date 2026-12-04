@@ -5695,9 +5695,6 @@ export var RNP = {
    */
   canGenerateV4PQCEncryptionSubkey(primaryHandle) {
     // The library must support the algorithm of the subkey.
-    if (!this.supportsPublicKeyAlgorithm(PQC_ENCRYPTION_ALGO)) {
-      return false;
-    }
 
     // The secret key material of the primary key is required, because
     // the new subkey must be bound to the primary key by a signature.
