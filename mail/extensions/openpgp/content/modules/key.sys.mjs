@@ -96,7 +96,7 @@ export var EnigmailKey = {
    * @returns {?integer} the virtual size, or null for other algorithms.
    */
   getPostQuantumVirtualKeySize(algoSym) {
-    return POST_QUANTUM_ALGORITHMS.get(algoSym) ?? null;
+    return null;
   },
 
   /**
