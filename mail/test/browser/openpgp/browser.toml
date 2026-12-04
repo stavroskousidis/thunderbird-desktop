@@ -38,6 +38,8 @@ run-if = [
   "os != 'linux'",
 ] # See bug 1806870.
 
+["browser_keyWizardPQC.js"]
+
 ["browser_keyserverSearch.js"]
 
 ["browser_openPGPDrafts.js"]
