@@ -23,6 +23,8 @@ skip-if = ["os != 'linux'"]
 
 ["test_integrityProtection.js"]
 
+["test_keyDisplay.js"]
+
 ["test_mimeTree.js"]
 
 # ML-KEM requires the experimental RNP library, which is only

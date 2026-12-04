@@ -1066,7 +1066,7 @@ function createSubkeyItem(mainKeyIsSecret, subkey, usagetext) {
     keyId: "0x" + subkey.keyId,
     version: subkey.version,
     algo: subkey.algoSym,
-    size: subkey.keySize,
+    size: EnigmailKey.getDisplayKeySize(subkey.algoSym, subkey.keySize),
     creationDate: subkey.created,
     expiry: expire,
     usage: usagetext,
