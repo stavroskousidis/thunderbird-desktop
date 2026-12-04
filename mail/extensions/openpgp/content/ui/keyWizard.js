@@ -489,9 +489,6 @@ function onExpirationChange(event) {
  */
 function initPQCKeyTypes() {
   const types = RNP.getGeneratablePQCKeyTypes();
-  if (!types.length) {
-    return;
-  }
 
   // The library reports "ED25519" and "ED448"; RFC 9980 writes "Ed".
   const displayName = name => name.replace(/\+ED(25519|448)$/, "+Ed$1");
