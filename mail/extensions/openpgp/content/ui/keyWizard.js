@@ -69,6 +69,7 @@ async function initKeyWiz() {
   kDialog = document.querySelector("dialog");
 
   await initIdentity();
+  initPQCKeyTypes();
 
   // Show the GnuPG radio selection if the pref is enabled.
   if (Services.prefs.getBoolPref("mail.openpgp.allow_external_gnupg")) {
@@ -483,13 +484,56 @@ function onExpirationChange(event) {
 }
 
 /**
- * Enable or disable the #keySize input field based on the current selection of
- * the #keyType radio group.
+ * Offer the post-quantum key types that the OpenPGP library can generate.
+ * If it can generate none, the key type "Post-quantum" stays hidden.
+ */
+function initPQCKeyTypes() {
+  const types = RNP.getGeneratablePQCKeyTypes();
+  if (!types.length) {
+    return;
+  }
+
+  // The library reports "ED25519" and "ED448"; RFC 9980 writes "Ed".
+  const displayName = name => name.replace(/\+ED(25519|448)$/, "+Ed$1");
+
+  const popup = document.getElementById("pqcAlgorithmsPopup");
+  for (const type of types) {
+    const item = document.createXULElement("menuitem");
+    item.setAttribute("value", type.primary);
+    document.l10n.setAttributes(
+      item,
+      type.primary == types[0].primary
+        ? "openpgp-keygen-pqc-algorithms-default"
+        : "openpgp-keygen-pqc-algorithms-pair",
+      {
+        signature: displayName(type.primary),
+        encryption: type.subkey,
+      }
+    );
+    popup.appendChild(item);
+  }
+  document.getElementById("pqcAlgorithms").selectedIndex = 0;
+  document.getElementById("keyType_pqc").hidden = false;
+}
+
+/**
+ * Enable or disable the #keySize input field, and show or hide the
+ * #pqcAlgorithms input field, based on the current selection of the
+ * #keyType menulist.
  *
  * @param {Event} event - The DOM Event.
  */
 function onKeyTypeChange(event) {
-  document.getElementById("keySize").disabled = event.target.value == "ECC";
+  const keyType = event.target.value;
+  document.getElementById("keySize").disabled = keyType != "RSA";
+  for (const id of [
+    "pqcAlgorithmsLabel",
+    "pqcAlgorithmsBox",
+    "pqcAlgorithmsSpacer",
+  ]) {
+    document.getElementById(id).hidden = keyType != "PQC";
+  }
+  resizeWindow();
 }
 
 /**
@@ -645,9 +689,14 @@ async function openPgpKeygenConfirm() {
   } else {
     password = document.getElementById("passwordInput").value;
   }
+  let keyType = document.getElementById("keyType").value;
+  if (keyType == "PQC") {
+    // A post-quantum key type is named by its primary key algorithm.
+    keyType = document.getElementById("pqcAlgorithms").value;
+  }
   newId = await RNP.genKey(
     `${gIdentity.fullName} <${gIdentity.email}>`,
-    document.getElementById("keyType").value,
+    keyType,
     Number(document.getElementById("keySize").value),
     document.getElementById("openPgpKeygeExpiry").value == 1
       ? 0

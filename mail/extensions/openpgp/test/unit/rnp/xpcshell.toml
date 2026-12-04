@@ -27,12 +27,13 @@ skip-if = ["os != 'linux'"]
 
 ["test_mimeTree.js"]
 
-# ML-KEM requires the experimental RNP library, which is only
-# distributed in nightly builds.
 ["test_pqcSubkey.js"]
-run-if = ["nightly_build"]
 
 ["test_revocation.js"]
+
+["test_rfc9980Generate.js"]
+# SLH-DSA keys are slow to generate, and their signatures slow to make.
+requesttimeoutfactor = 2
 
 ["test_rfc9980Keys.js"]
 
