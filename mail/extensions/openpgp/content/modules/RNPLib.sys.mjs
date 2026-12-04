@@ -2158,15 +2158,14 @@ function enableRNPLibJS() {
     ),
 
     // Declared by the header of the regular library, too, but only
-    // exported by the experimental one.
-    ...(usingExperimental && {
-      rnp_op_encrypt_prefer_pqc_enc_subkey: librnp.declare(
-        "rnp_op_encrypt_prefer_pqc_enc_subkey",
-        abi,
-        rnp_result_t,
-        rnp_op_encrypt_t
-      ),
-    }),
+    // exported by libraries with post-quantum encryption, such as the
+    // experimental one. Null if the library doesn't export it.
+    rnp_op_encrypt_prefer_pqc_enc_subkey: declareOptional(
+      "rnp_op_encrypt_prefer_pqc_enc_subkey",
+      abi,
+      rnp_result_t,
+      rnp_op_encrypt_t
+    ),
 
     rnp_result_t,
     rnp_ffi_t,

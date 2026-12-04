@@ -27,8 +27,18 @@ var l10n = new Localization(["messenger/openpgp/openpgp.ftl"]);
 
 const RNP_PHOTO_USERID_ID = "(photo)"; // string is hardcoded inside RNP
 
-// The only post-quantum encryption algorithm we support.
+// The post-quantum encryption algorithm of the v4 subkeys we generate.
 const PQC_ENCRYPTION_ALGO = "ML-KEM-768+X25519";
+
+// The post-quantum encryption algorithms of RFC 9980, by the names that
+// the library reports. A recipient's subkey of one of them is preferred
+// if the library supports it (see getSuitableSubkey).
+const PQC_ENCRYPTION_ALGOS = ["ML-KEM-768+X25519", "ML-KEM-1024+X448"];
+
+// RFC 9980, section 11 allows this algorithm in a v3 PKESK, that is in a
+// message for recipients that only support SEIPD version 1, but not every
+// library can write that combination (see encryptAndOrSign).
+const PQC_ENCRYPTION_ALGO_NOT_WITH_SEIPDV1 = "ML-KEM-1024+X448";
 
 var RNPLib;
 
@@ -4000,6 +4010,21 @@ export var RNP = {
     return null;
   },
 
+  /**
+   * Whether the key is a post-quantum encryption key (RFC 9980) whose
+   * algorithm the library supports.
+   *
+   * @param {rnp_key_handle_t} handle - RNP key handle.
+   * @returns {boolean}
+   */
+  isSupportedPQCEncryptionKey(handle) {
+    const algo = this.getAlgoFromHandle(handle);
+    return (
+      PQC_ENCRYPTION_ALGOS.includes(algo) &&
+      this.supportsPublicKeyAlgorithm(algo)
+    );
+  },
+
   getSuitableSubkey(primary, usage, publicKeyUsageOnly = false) {
     const sub_count = new lazy.ctypes.size_t();
     if (RNPLib.rnp_key_get_subkey_count(primary, sub_count.address())) {
@@ -4010,6 +4035,7 @@ export var RNP = {
     // encrypt to the most recently created subkey. (Bug 1665281)
     let newest_created = null;
     let newest_handle = null;
+    let newest_is_pqc = false;
 
     for (let i = 0; i < sub_count.value; i++) {
       let sub_handle = new RNPLib.rnp_key_handle_t();
@@ -4039,14 +4065,16 @@ export var RNP = {
 
       if (!skip) {
         const created = this.getKeyCreatedValueFromHandle(sub_handle);
-        // A PQC subkey is usually added to an existing key, and may
-        // have been created in the same second as another subkey.
-        // Prefer the PQC subkey in that case, don't rely on the order
-        // in which RNP happens to report the subkeys.
+        // For encryption, prefer a post-quantum subkey that the library
+        // supports to any other subkey, whatever their creation times: a
+        // message is only post-quantum secure if every key it is
+        // encrypted to is (RFC 9980, section 3.1). Among subkeys of the
+        // same kind, prefer the newest.
+        const pqc =
+          usage == "encrypt" && this.isSupportedPQCEncryptionKey(sub_handle);
         const better =
-          created > newest_created ||
-          (created == newest_created &&
-            this.getAlgoFromHandle(sub_handle) == PQC_ENCRYPTION_ALGO);
+          (pqc && !newest_is_pqc) ||
+          (pqc == newest_is_pqc && created > newest_created);
         if (!newest_handle || better) {
           if (newest_handle) {
             RNPLib.rnp_key_handle_destroy(newest_handle);
@@ -4054,6 +4082,7 @@ export var RNP = {
           newest_handle = sub_handle;
           sub_handle = null;
           newest_created = created;
+          newest_is_pqc = pqc;
         }
       }
 
@@ -4090,7 +4119,16 @@ export var RNP = {
     return result;
   },
 
-  addSuitableEncryptKey(key, op) {
+  /**
+   * Add the key that should be encrypted to, for the given key, to the
+   * encryption operation.
+   *
+   * @param {rnp_key_handle_t} key - RNP key handle.
+   * @param {rnp_op_encrypt_t} op - The encryption operation.
+   * @param {?Set<string>} recipientAlgos - If given, the algorithm of the
+   *   key that was added is added to it.
+   */
+  addSuitableEncryptKey(key, op, recipientAlgos = null) {
     // Prefer usable subkeys, because they are always newer
     // (or same age) as primary key.
 
@@ -4099,24 +4137,50 @@ export var RNP = {
       throw new Error("no suitable subkey found for encrypt");
     }
 
-    if (
-      RNPLib.rnp_op_encrypt_add_recipient(op, use_sub != null ? use_sub : key)
-    ) {
+    const use_key = use_sub != null ? use_sub : key;
+    if (RNPLib.rnp_op_encrypt_add_recipient(op, use_key)) {
       throw new Error("rnp_op_encrypt_add_recipient sender failed");
     }
+    recipientAlgos?.add(this.getAlgoFromHandle(use_key));
     if (use_sub) {
       RNPLib.rnp_key_handle_destroy(use_sub);
     }
   },
 
-  addAliasKeys(aliasKeys, op) {
+  /**
+   * Get the fingerprint of the key that addSuitableEncryptKey() names for
+   * the key with the given fingerprint: a suitable subkey, or the key
+   * itself.
+   *
+   * @param {string} fpr - Fingerprint of a primary key, without "0x".
+   * @returns {?string} the fingerprint, or null if there is no key or no
+   *   key suitable for encryption.
+   */
+  getSuitableEncryptKeyFprByFpr(fpr) {
+    const key = this.getKeyHandleByKeyIdOrFingerprint(RNPLib.ffi, "0x" + fpr);
+    if (key.isNull()) {
+      return null;
+    }
+    let result = null;
+    const use_sub = this.getSuitableSubkey(key, "encrypt");
+    if (use_sub) {
+      result = this.getFingerprintFromHandle(use_sub);
+      RNPLib.rnp_key_handle_destroy(use_sub);
+    } else if (this.isKeyUsableFor(key, "encrypt")) {
+      result = this.getFingerprintFromHandle(key);
+    }
+    RNPLib.rnp_key_handle_destroy(key);
+    return result;
+  },
+
+  addAliasKeys(aliasKeys, op, recipientAlgos = null) {
     for (const ak of aliasKeys) {
       const key = this.getKeyHandleByKeyIdOrFingerprint(RNPLib.ffi, "0x" + ak);
       if (!key || key.isNull()) {
         lazy.log.warn(`Couldn't find key used by alias rule ${ak}`);
         return false;
       }
-      this.addSuitableEncryptKey(key, op);
+      this.addSuitableEncryptKey(key, op, recipientAlgos);
       RNPLib.rnp_key_handle_destroy(key);
     }
     return true;
@@ -4163,12 +4227,12 @@ export var RNP = {
     return result;
   },
 
-  async addEncryptionKeyForEmail(email, op) {
+  async addEncryptionKeyForEmail(email, op, recipientAlgos = null) {
     const key = await this.findKeyByEmail(email, true);
     if (!key || key.isNull()) {
       return false;
     }
-    this.addSuitableEncryptKey(key, op);
+    this.addSuitableEncryptKey(key, op, recipientAlgos);
     RNPLib.rnp_key_handle_destroy(key);
     return true;
   },
@@ -4302,9 +4366,10 @@ export var RNP = {
       ) {
         throw new Error("rnp_op_encrypt_create failed");
       }
-      if (RNPLib.usingExperimental) {
+      if (RNPLib.rnp_op_encrypt_prefer_pqc_enc_subkey) {
         // If a recipient has both an ECC and a PQC encryption subkey,
-        // encrypt to the PQC one.
+        // encrypt to the PQC one. Libraries that don't export this
+        // function encrypt to the subkey we name, see getSuitableSubkey.
         if (RNPLib.rnp_op_encrypt_prefer_pqc_enc_subkey(op)) {
           throw new Error("rnp_op_encrypt_prefer_pqc_enc_subkey failed");
         }
@@ -4344,6 +4409,8 @@ export var RNP = {
 
     let senderKeyTracker = null;
     let subKeyTracker = null;
+    // The algorithms of the keys we encrypt to.
+    const recipientAlgos = new Set();
 
     try {
       if ((args.sign && !args.senderKeyIsExternal) || args.encryptToSender) {
@@ -4383,7 +4450,11 @@ export var RNP = {
         }
 
         if (args.encryptToSender) {
-          this.addSuitableEncryptKey(senderKeyTracker.getHandle(), op);
+          this.addSuitableEncryptKey(
+            senderKeyTracker.getHandle(),
+            op,
+            recipientAlgos
+          );
         }
 
         if (args.sign && !args.senderKeyIsExternal) {
@@ -4452,12 +4523,18 @@ export var RNP = {
               this.getEmailWithoutBrackets(rcpEmail)
             );
             if (aliasKeys) {
-              if (!this.addAliasKeys(aliasKeys, op)) {
+              if (!this.addAliasKeys(aliasKeys, op, recipientAlgos)) {
                 resultStatus.statusFlags |=
                   lazy.EnigmailConstants.INVALID_RECIPIENT;
                 return null;
               }
-            } else if (!(await this.addEncryptionKeyForEmail(rcpEmail, op))) {
+            } else if (
+              !(await this.addEncryptionKeyForEmail(
+                rcpEmail,
+                op,
+                recipientAlgos
+              ))
+            ) {
               resultStatus.statusFlags |=
                 lazy.EnigmailConstants.INVALID_RECIPIENT;
               return null;
@@ -4475,7 +4552,7 @@ export var RNP = {
               debugKey
             );
             if (!handle.isNull()) {
-              this.addSuitableEncryptKey(handle, op);
+              this.addSuitableEncryptKey(handle, op, recipientAlgos);
               RNPLib.rnp_key_handle_destroy(handle);
             }
           }
@@ -4508,6 +4585,22 @@ export var RNP = {
         }
 
         const rv = RNPLib.rnp_op_encrypt_execute(op);
+        if (
+          rv == RNPLib.RNP_ERROR_NOT_SUPPORTED &&
+          recipientAlgos.has(PQC_ENCRYPTION_ALGO_NOT_WITH_SEIPDV1)
+        ) {
+          // The library can't encrypt to this algorithm in a message that
+          // another recipient's key requires to be SEIPD version 1. Tell
+          // the user, rather than failing without a reason.
+          RNPLib.rnp_op_encrypt_destroy(op);
+          RNPLib.rnp_input_destroy(input);
+          RNPLib.rnp_output_destroy(output);
+          resultStatus.errorMsg = await l10n.formatValue(
+            "openpgp-encrypt-pqc-seipdv1-conflict",
+            { algorithm: PQC_ENCRYPTION_ALGO_NOT_WITH_SEIPDV1 }
+          );
+          return null;
+        }
         if (rv) {
           throw new Error("rnp_op_encrypt_execute failed: " + rv);
         }

@@ -38,6 +38,8 @@ run-if = ["nightly_build"]
 
 ["test_rfc9980Keys.js"]
 
+["test_rfc9980Use.js"]
+
 ["test_secretKeys.js"]
 
 ["test_strip.js"]
