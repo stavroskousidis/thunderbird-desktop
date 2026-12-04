@@ -690,7 +690,7 @@ async function openPgpKeygenConfirm() {
     password = document.getElementById("passwordInput").value;
   }
   let keyType = document.getElementById("keyType").value;
-  if (keyType == "PQC") {
+  if (keyType == "PQC-unused") {
     // A post-quantum key type is named by its primary key algorithm.
     keyType = document.getElementById("pqcAlgorithms").value;
   }
