@@ -64,7 +64,6 @@ export var PgpSqliteDb2 = {
   async getFingerprintAcceptance(conn, fingerprint) {
     // 64 is for v6 fingerprints, 40 for v4, 32 for older fingerprints.
     if (
-      fingerprint.length != 64 &&
       fingerprint.length != 40 &&
       fingerprint.length != 32
     ) {

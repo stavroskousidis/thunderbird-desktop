@@ -236,3 +236,26 @@ add_task(async function testImportPublicKeysWithAcceptance() {
     );
   }
 });
+
+// Probe, not for merging: fails on purpose, so that the log shows what
+// the library answers.
+add_task(async function probe() {
+  const names = [
+    "ED25519",
+    "ML-KEM-768+X25519",
+    "ML-KEM-1024+X448",
+    "ML-DSA-65+ED25519",
+    "ML-DSA-87+ED448",
+    "SLH-DSA-SHAKE-128s",
+    "SLH-DSA-SHAKE-128f",
+    "SLH-DSA-SHAKE-256s",
+    "EDDSA",
+    "RSA",
+    "NO-SUCH-ALGORITHM",
+  ];
+  const answers = names.map(n => `${n}=${RNP.supportsPublicKeyAlgorithm(n)}`);
+  Assert.ok(
+    false,
+    `probe: ${RNP.getRNPLibStatus().loaded_version}: ${answers.join(" ")}`
+  );
+});
