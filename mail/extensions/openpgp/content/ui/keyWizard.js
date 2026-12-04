@@ -1059,13 +1059,21 @@ async function appendImportedKeys(resultKeys) {
       grid.appendChild(createdLabel);
       grid.appendChild(createdValue);
 
-      // Key bits.
+      // Key bits, or the algorithm of a post-quantum key, whose name
+      // includes its parameter set.
       const bitsLabel = document.createXULElement("label");
       bitsLabel.classList.add("extra-information-label-type");
-      document.l10n.setAttributes(bitsLabel, "openpgp-import-bits-label");
-
       const bitsValue = document.createXULElement("label");
-      bitsValue.value = EnigmailKey.getDisplayKeySize(key.algoSym, key.keySize);
+      if (EnigmailKey.isPostQuantumAlgorithm(key.algoSym)) {
+        document.l10n.setAttributes(
+          bitsLabel,
+          "openpgp-import-algorithm-label"
+        );
+        bitsValue.value = key.algoSym;
+      } else {
+        document.l10n.setAttributes(bitsLabel, "openpgp-import-bits-label");
+        bitsValue.value = key.keySize;
+      }
 
       grid.appendChild(bitsLabel);
       grid.appendChild(bitsValue);

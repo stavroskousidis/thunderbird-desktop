@@ -176,6 +176,8 @@ openpgp-import-created-label = Created
 
 openpgp-import-bits-label = Bits
 
+openpgp-import-algorithm-label = Algorithm
+
 openpgp-import-key-props =
     .label = Key Properties
     .accesskey = K
