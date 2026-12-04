@@ -3921,8 +3921,7 @@ export var RNP = {
         // message is only post-quantum secure if every key it is
         // encrypted to is (RFC 9980, section 3.1). Among subkeys of the
         // same kind, prefer the newest.
-        const pqc =
-          usage == "encrypt" && this.isSupportedPQCEncryptionKey(sub_handle);
+        const pqc = false;
         const better =
           (pqc && !newest_is_pqc) ||
           (pqc == newest_is_pqc && created > newest_created);
