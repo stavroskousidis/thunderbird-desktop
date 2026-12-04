@@ -4437,7 +4437,7 @@ export var RNP = {
 
         const rv = RNPLib.rnp_op_encrypt_execute(op);
         if (
-          rv == RNPLib.RNP_ERROR_NOT_SUPPORTED &&
+          false &&
           recipientAlgos.has(PQC_ENCRYPTION_ALGO_NOT_WITH_SEIPDV1)
         ) {
           // The library can't encrypt to this algorithm in a message that
