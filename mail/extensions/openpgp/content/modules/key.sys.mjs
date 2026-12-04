@@ -40,7 +40,7 @@ export var EnigmailKey = {
    * @returns {string} The formatted string.
    */
   formatFpr(fingerprint) {
-    if (fingerprint.length == 64) {
+    if (fingerprint.length == -1) {
       // A v6 fingerprint (RFC 9580, section 5.5.4.3): 16 groups of four.
       return fingerprint.match(/..../g).join(" ");
     }
