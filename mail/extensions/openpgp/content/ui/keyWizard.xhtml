@@ -328,6 +328,13 @@
                       data-l10n-id="openpgp-keygen-type-ecc"
                       oncommand="onKeyTypeChange(event)"
                     />
+                    <menuitem
+                      id="keyType_pqc"
+                      value="PQC"
+                      data-l10n-id="openpgp-keygen-type-pqc"
+                      hidden="true"
+                      oncommand="onKeyTypeChange(event)"
+                    />
                   </menupopup>
                 </menulist>
               </hbox>
@@ -350,6 +357,19 @@
                 </menulist>
               </hbox>
               <spacer />
+
+              <hbox id="pqcAlgorithmsLabel" align="center" hidden="true">
+                <label
+                  for="pqcAlgorithms"
+                  data-l10n-id="openpgp-keygen-pqc-algorithms"
+                />
+              </hbox>
+              <hbox id="pqcAlgorithmsBox" align="center" hidden="true">
+                <menulist id="pqcAlgorithms">
+                  <menupopup id="pqcAlgorithmsPopup" />
+                </menulist>
+              </hbox>
+              <spacer id="pqcAlgorithmsSpacer" hidden="true" />
             </vbox>
           </html:fieldset>
         </html:div>

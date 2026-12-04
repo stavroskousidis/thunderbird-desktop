@@ -40,6 +40,21 @@ const PQC_ENCRYPTION_ALGOS = ["ML-KEM-768+X25519", "ML-KEM-1024+X448"];
 // library can write that combination (see encryptAndOrSign).
 const PQC_ENCRYPTION_ALGO_NOT_WITH_SEIPDV1 = "ML-KEM-1024+X448";
 
+// The post-quantum key types that can be generated: the signature
+// algorithm of a v6 primary key (RFC 9980, Table 1) and the encryption
+// algorithm of its v6 subkey (Table 2), by the names that the library
+// reports. RFC 9980, section 3.5 allows these algorithms only in v6 keys.
+// The first is the default, the pair that RFC 9980, section 2.1 requires
+// every implementation to support; each other signature algorithm has
+// the encryption algorithm of its security level.
+const PQC_KEY_TYPES = [
+  { primary: "ML-DSA-65+ED25519", subkey: "ML-KEM-768+X25519" },
+  { primary: "ML-DSA-87+ED448", subkey: "ML-KEM-1024+X448" },
+  { primary: "SLH-DSA-SHAKE-256s", subkey: "ML-KEM-1024+X448" },
+  { primary: "SLH-DSA-SHAKE-128s", subkey: "ML-KEM-768+X25519" },
+  { primary: "SLH-DSA-SHAKE-128f", subkey: "ML-KEM-768+X25519" },
+];
+
 var RNPLib;
 
 /**
@@ -670,6 +685,39 @@ export var RNP = {
    */
   supportsPublicKeyAlgorithm(name) {
     return RNPLib.supportsPublicKeyAlgorithm(name);
+  },
+
+  /**
+   * The post-quantum key types that can be generated with the loaded
+   * library, default first. A key type is named by the algorithm of its
+   * primary key, and can be passed to genKey() as keyType.
+   *
+   * @returns {object[]} - For each key type, an object with the
+   *   algorithm names of the primary key (primary) and of the
+   *   encryption subkey (subkey).
+   */
+  getGeneratablePQCKeyTypes() {
+    return PQC_KEY_TYPES.filter(type =>
+      this.canGeneratePQCKeyType(type.primary)
+    ).map(type => ({ ...type }));
+  },
+
+  /**
+   * Whether a post-quantum key of the given type can be generated: the
+   * library must support both algorithms, and must be able to generate
+   * v6 keys.
+   *
+   * @param {string} primaryAlgo - The algorithm of the primary key.
+   * @returns {boolean} - true if genKey() accepts primaryAlgo as keyType.
+   */
+  canGeneratePQCKeyType(primaryAlgo) {
+    const type = PQC_KEY_TYPES.find(t => t.primary == primaryAlgo);
+    return (
+      !!type &&
+      !!RNPLib.rnp_op_generate_set_v6_key &&
+      this.supportsPublicKeyAlgorithm(type.primary) &&
+      this.supportsPublicKeyAlgorithm(type.subkey)
+    );
   },
 
   async init() {
@@ -2825,6 +2873,18 @@ export var RNP = {
     return result;
   },
 
+  /**
+   * Generate a key with an encryption subkey.
+   *
+   * @param {string} userId - The user ID.
+   * @param {string} keyType - "RSA", "ECC", or the primary key algorithm
+   *   of a post-quantum key type (see getGeneratablePQCKeyTypes).
+   * @param {integer} keyBits - The size of RSA keys; ignored otherwise.
+   * @param {integer} expiryDays - Days until the key expires, or 0.
+   * @param {?string} passphrase - The passphrase that protects the key.
+   * @returns {Promise<?string>} - The key ID of the new key, or null if
+   *   the key type is unknown or can't be generated.
+   */
   async genKey(userId, keyType, keyBits, expiryDays, passphrase) {
     let newKeyId = "";
     let newKeyFingerprint = "";
@@ -2836,6 +2896,7 @@ export var RNP = {
     const primaryKeyCurve = null;
     let subKeyCurve = null;
     let expireSeconds = 0;
+    let v6 = false;
 
     if (keyType == "RSA") {
       primaryKeyType = subKeyType = "rsa";
@@ -2844,6 +2905,10 @@ export var RNP = {
       primaryKeyType = "eddsa";
       subKeyType = "ecdh";
       subKeyCurve = "Curve25519";
+    } else if (this.canGeneratePQCKeyType(keyType)) {
+      primaryKeyType = keyType;
+      subKeyType = PQC_KEY_TYPES.find(t => t.primary == keyType).subkey;
+      v6 = true;
     } else {
       return null;
     }
@@ -2883,6 +2948,10 @@ export var RNP = {
 
     if (RNPLib.rnp_op_generate_set_expiration(genOp, expireSeconds)) {
       throw new Error("rnp_op_generate_set_expiration primary failed");
+    }
+
+    if (v6 && RNPLib.rnp_op_generate_set_v6_key(genOp)) {
+      throw new Error("rnp_op_generate_set_v6_key primary failed");
     }
 
     if (RNPLib.rnp_op_generate_execute(genOp)) {
@@ -2930,6 +2999,10 @@ export var RNP = {
 
     if (RNPLib.rnp_op_generate_set_expiration(genOp, expireSeconds)) {
       throw new Error("rnp_op_generate_set_expiration sub failed");
+    }
+
+    if (v6 && RNPLib.rnp_op_generate_set_v6_key(genOp)) {
+      throw new Error("rnp_op_generate_set_v6_key sub failed");
     }
 
     let unlocked = false;
@@ -5621,8 +5694,8 @@ export var RNP = {
    * @returns {boolean} - true if a PQC encryption subkey may be added
    */
   canGenerateV4PQCEncryptionSubkey(primaryHandle) {
-    // Generating an ML-KEM subkey requires the experimental library.
-    if (!RNPLib.usingExperimental) {
+    // The library must support the algorithm of the subkey.
+    if (!this.supportsPublicKeyAlgorithm(PQC_ENCRYPTION_ALGO)) {
       return false;
     }
 
@@ -5675,14 +5748,6 @@ export var RNP = {
       return false;
     }
 
-    // While this is a test feature, require an opt-in email address,
-    // with a local part ending in either "+pqc-test" or "-pqc-test",
-    // e.g. "alice-pqc-test@example.com".
-    if (!this._haveTestPqcUserId(primaryHandle)) {
-      lazy.log.warn("no pqc-test user ID");
-      return false;
-    }
-
     let havePQC = false;
     let haveEccEncryptionSubkey = false;
     const subCount = new lazy.ctypes.size_t();
@@ -5714,42 +5779,6 @@ export var RNP = {
     }
 
     return true;
-  },
-
-  /**
-   * @param {rnp_key_handle_t} handle - RNP key handle.
-   * @returns {boolean} - true if the key has a user ID whose email
-   *   address opts in to the PQC test feature.
-   */
-  _haveTestPqcUserId(handle) {
-    const count = new lazy.ctypes.size_t();
-    if (RNPLib.rnp_key_get_uid_count(handle, count.address())) {
-      throw new Error("rnp_key_get_uid_count failed");
-    }
-
-    for (let i = 0; i < count.value; i++) {
-      const uid = new lazy.ctypes.char.ptr();
-      if (RNPLib.rnp_key_get_uid_at(handle, i, uid.address())) {
-        throw new Error("rnp_key_get_uid_at failed");
-      }
-      const uidStr = uid.readString();
-      RNPLib.rnp_buffer_destroy(uid);
-
-      let email;
-      try {
-        email = lazy.EnigmailFuncs.getEmailFromUserID(uidStr);
-      } catch (e) {
-        continue;
-      }
-      if (!email) {
-        continue;
-      }
-      const at = email.lastIndexOf("@");
-      if (at > 0 && /[+-]pqc-test$/i.test(email.slice(0, at))) {
-        return true;
-      }
-    }
-    return false;
   },
 
   /**

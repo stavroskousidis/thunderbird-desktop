@@ -1423,6 +1423,16 @@ function enableRNPLibJS() {
       ctypes.uint32_t
     ),
 
+    // Make the key or subkey of a generation operation a v6 key
+    // (RFC 9580). Exported only by libraries that support v6 keys.
+    // Null if the library doesn't export it.
+    rnp_op_generate_set_v6_key: declareOptional(
+      "rnp_op_generate_set_v6_key",
+      abi,
+      rnp_result_t,
+      rnp_op_generate_t
+    ),
+
     rnp_op_generate_execute: librnp.declare(
       "rnp_op_generate_execute",
       abi,
