@@ -83,7 +83,8 @@ add_task(function testFingerprintFromSearchText() {
     v6 + "0",
     v6.substring(0, 63) + "g",
     EnigmailKey.formatFpr(V6_FPR).toLowerCase().replace(" ", "  "),
-    EnigmailKey.formatFpr(V6_FPR).toLowerCase().substring(0, 49),
+    // Eleven groups: the first 49 characters would be a v4 fingerprint.
+    EnigmailKey.formatFpr(V6_FPR).toLowerCase().substring(0, 54),
   ]) {
     Assert.equal(
       EnigmailKey.getFingerprintFromSearchText(text),
