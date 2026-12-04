@@ -320,6 +320,11 @@ add_task(async function testRejectImportUnsupportedKeys() {
   const alice448 = await RNP.findKeyByEmail("<alice-448@example.com>", false);
   Assert.ok(!alice448);
 
+  // A v6 key is supported if the library supports the algorithm of its
+  // primary key, Ed25519 for the sample keys of RFC 9580 used here.
+  const v6Supported = RNP.supportsPublicKeyAlgorithm("ED25519");
+  const v6ExitCode = v6Supported ? 0 : -1;
+
   const secBlockV6 = await IOUtils.readUTF8(
     do_get_file(`${keyDir}/pgp-v6-sec.asc`).path
   );
@@ -331,7 +336,11 @@ add_task(async function testRejectImportUnsupportedKeys() {
     secBlockV6
   );
 
-  Assert.equal(importResult.exitCode, -1, "should reject sec v6 key");
+  Assert.equal(
+    importResult.exitCode,
+    v6ExitCode,
+    "should import sec v6 key only if the library supports it"
+  );
 
   const pubBlockV6 = await IOUtils.readUTF8(
     do_get_file(`${keyDir}/pgp-v6-pub.asc`).path
@@ -343,7 +352,11 @@ add_task(async function testRejectImportUnsupportedKeys() {
     null // acceptance
   );
 
-  Assert.equal(importResult.exitCode, -1, "should reject pub v6 key");
+  Assert.equal(
+    importResult.exitCode,
+    v6ExitCode,
+    "should import pub v6 key only if the library supports it"
+  );
 });
 
 // If we an existing public key, with multiple subkeys, and then we
