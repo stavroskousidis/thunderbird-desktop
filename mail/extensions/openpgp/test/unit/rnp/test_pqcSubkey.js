@@ -5,10 +5,16 @@
 /**
  * Tests adding a v4 post-quantum (ML-KEM-768+X25519) encryption subkey
  * to an existing key, and the preconditions that must be met.
+ *
+ * Adding the subkey runs only if the library supports ML-KEM-768+X25519;
+ * the refusals run with every library.
  */
 
 "use strict";
 
+const { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
 const { RNP } = ChromeUtils.importESModule(
   "chrome://openpgp/content/modules/RNP.sys.mjs"
 );
@@ -42,22 +48,55 @@ add_setup(async function () {
   do_get_profile();
   // Must be set before RNPLib is loaded, it decides which library to
   // load and which functions to declare.
+  // The experimental library is used only in nightly builds.
   Services.prefs.setBoolPref("mail.openpgp.use_rnp_experimental", true);
   await OpenPGPTestUtils.initOpenPGP();
-  Assert.ok(
-    RNP.getRNPLibStatus().path.includes("rnp_experimental"),
-    `the experimental RNP library should be loaded, got ${RNP.getRNPLibStatus().path}`
-  );
+  if (AppConstants.NIGHTLY_BUILD) {
+    Assert.ok(
+      RNP.getRNPLibStatus().path.includes("rnp_experimental"),
+      `the experimental RNP library should be loaded, got ${RNP.getRNPLibStatus().path}`
+    );
+  }
 });
 
 /**
- * A classic ECC key with an opted-in email address accepts the PQC
- * subkey, and a second add is refused.
+ * Run a function while RNP.supportsPublicKeyAlgorithm() answers "not
+ * supported" for ML-KEM-768+X25519.
+ *
+ * @param {Function} func - The function to run.
+ */
+async function withoutPqcAlgorithm(func) {
+  const original = RNP.supportsPublicKeyAlgorithm;
+  RNP.supportsPublicKeyAlgorithm = name =>
+    name != PQC_ALGO && original.call(RNP, name);
+  try {
+    await func();
+  } finally {
+    RNP.supportsPublicKeyAlgorithm = original;
+  }
+}
+
+/**
+ * A classic ECC key accepts the PQC subkey if the library supports
+ * ML-KEM-768+X25519, and a second add is refused. No particular email
+ * address is required.
  */
 add_task(async function testAddPqcSubkey() {
-  const keyId = await generateEccKey(
-    "Alice PQC Test <alice-pqc-test@example.com>"
-  );
+  const keyId = await generateEccKey("Alice <alice@example.com>");
+
+  if (!RNP.supportsPublicKeyAlgorithm(PQC_ALGO)) {
+    info(`the library doesn't support ${PQC_ALGO}`);
+    const keyObj = reloadKey(keyId);
+    Assert.ok(
+      !RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
+      "without library support, no PQC subkey may be added"
+    );
+    Assert.ok(
+      !(await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0)),
+      "without library support, adding a PQC subkey must be refused"
+    );
+    return;
+  }
 
   let keyObj = reloadKey(keyId);
   Assert.ok(keyObj, "generated key should be in the keyring");
@@ -109,20 +148,23 @@ add_task(async function testAddPqcSubkey() {
 });
 
 /**
- * Without an opted-in email address the feature isn't offered.
+ * If the library doesn't support ML-KEM-768+X25519, the feature isn't
+ * offered.
  */
-add_task(async function testRejectWithoutTestAddress() {
-  const keyId = await generateEccKey("Bob Normal <bob@example.com>");
+add_task(async function testRejectWithoutLibrarySupport() {
+  const keyId = await generateEccKey("Bob <bob@example.com>");
   const keyObj = reloadKey(keyId);
 
-  Assert.ok(
-    !RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
-    "a key without a pqc-test email address must be rejected"
-  );
-  Assert.ok(
-    !(await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0)),
-    "adding a PQC subkey without a pqc-test email address must be refused"
-  );
+  await withoutPqcAlgorithm(async () => {
+    Assert.ok(
+      !RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
+      "without library support, the key must be rejected"
+    );
+    Assert.ok(
+      !(await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0)),
+      "without library support, adding a PQC subkey must be refused"
+    );
+  });
   Assert.ok(
     !reloadKey(keyId).subKeys.some(s => s.algoSym == PQC_ALGO),
     "no PQC subkey was added"
@@ -162,9 +204,7 @@ add_task(async function testRejectRsaPrimary() {
  * of the unsigned value that RNP expects.
  */
 add_task(async function testRejectNegativeExpiry() {
-  const keyId = await generateEccKey(
-    "Carol PQC Test <carol+pqc-test@example.com>"
-  );
+  const keyId = await generateEccKey("Carol <carol@example.com>");
   const keyObj = reloadKey(keyId);
 
   await Assert.rejects(

@@ -80,6 +80,25 @@ openpgp-keygen-type-rsa =
 openpgp-keygen-type-ecc =
     .label = ECC (Elliptic Curve)
 
+openpgp-keygen-type-pqc =
+    .label = Post-quantum
+
+openpgp-keygen-pqc-algorithms =
+    .value = Algorithms:
+    .accesskey = A
+
+# Variables:
+# $signature (String) - The name of the post-quantum signature algorithm of the new key, e.g. ML-DSA-65+Ed25519. Not translated.
+# $encryption (String) - The name of the post-quantum encryption algorithm of the new key, e.g. ML-KEM-768+X25519. Not translated.
+openpgp-keygen-pqc-algorithms-default =
+    .label = { $signature } and { $encryption } (default)
+
+# Variables:
+# $signature (String) - The name of the post-quantum signature algorithm of the new key, e.g. ML-DSA-87+Ed448. Not translated.
+# $encryption (String) - The name of the post-quantum encryption algorithm of the new key, e.g. ML-KEM-1024+X448. Not translated.
+openpgp-keygen-pqc-algorithms-pair =
+    .label = { $signature } and { $encryption }
+
 openpgp-keygen-button = Generate key
 
 openpgp-keygen-progress-title = Generating your new OpenPGP Key…
