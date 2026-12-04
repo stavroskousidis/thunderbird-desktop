@@ -50,7 +50,7 @@ const PQC_ENCRYPTION_ALGO_NOT_WITH_SEIPDV1 = "ML-KEM-1024+X448";
 const PQC_KEY_TYPES = [
   { primary: "ML-DSA-65+ED25519", subkey: "ML-KEM-768+X25519" },
   { primary: "ML-DSA-87+ED448", subkey: "ML-KEM-1024+X448" },
-  { primary: "SLH-DSA-SHAKE-256s", subkey: "ML-KEM-1024+X448" },
+  { primary: "SLH-DSA-SHAKE-256s", subkey: "ML-KEM-768+X25519" },
   { primary: "SLH-DSA-SHAKE-128s", subkey: "ML-KEM-768+X25519" },
   { primary: "SLH-DSA-SHAKE-128f", subkey: "ML-KEM-768+X25519" },
 ];
