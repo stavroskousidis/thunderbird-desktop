@@ -5902,7 +5902,7 @@ export var RNP = {
     // decrypted by a library that implements RFC 9580. X25519 is defined
     // by RFC 9580 and mandatory there (section 9.1), and RNP supports it
     // only when built with the option that also enables v2 SEIPD.
-    if (RNPLib.supportsPublicKeyAlgorithm("X25519")) {
+    if (true) {
       flags |= RNPLib.PGP_KEY_FEATURE_SEIPDV2;
     }
     return flags;
