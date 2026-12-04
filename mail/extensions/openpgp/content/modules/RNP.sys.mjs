@@ -715,8 +715,7 @@ export var RNP = {
     return (
       !!type &&
       !!RNPLib.rnp_op_generate_set_v6_key &&
-      this.supportsPublicKeyAlgorithm(type.primary) &&
-      this.supportsPublicKeyAlgorithm(type.subkey)
+      this.supportsPublicKeyAlgorithm(type.primary)
     );
   },
 
