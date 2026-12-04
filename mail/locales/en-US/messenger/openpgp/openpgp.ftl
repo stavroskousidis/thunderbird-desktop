@@ -253,6 +253,9 @@ openpgp-key-man-add-pqc =
 # Do not translate: PQC
 openpgp-pqc-confirm-generate = Generate an encryption subkey using post-quantum cryptography (PQC)? Generation may take several minutes.
 openpgp-pqc-generate-failed = The PQC encryption subkey could not be generated.
+# Variables:
+# $algorithm (String) - The name of a post-quantum encryption algorithm, e.g. ML-KEM-1024+X448.
+openpgp-encrypt-pqc-seipdv1-conflict = The message cannot be encrypted. The key of one recipient uses the post-quantum algorithm { $algorithm }, and the key of another recipient supports only the older format for encrypted messages. The OpenPGP library cannot combine the two in one message. Send separate messages to these recipients.
 openpgp-key-man-ignored-ids =
     .label = Email addresses
 openpgp-key-man-del-key =
